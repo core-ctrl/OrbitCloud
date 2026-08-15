@@ -1,37 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Orbit Cloud Platform 🌌
 
-## Getting Started
+![Orbit Cloud Platform](https://via.placeholder.com/1200x300?text=Orbit+Cloud+Platform)
 
-First, run the development server:
+## 🚀 Overview
+
+**Orbit Cloud** is a unified, self-hostable platform designed to be the ultimate solution for managing cloud storage, workloads, and network routing. Built as an internal product, it paves the way for the future of robust self-hosting.
+
+Rather than being a simple application, Orbit Cloud is a complete **Platform-as-a-Service (PaaS)** ecosystem. It consists of a high-performance **Data & Orchestration Plane** (Backend) and a sleek, intuitive **Control Plane** (Frontend UI). Together, they provide a seamless, full-stack cloud management experience.
+
+## ✨ Core Platform Capabilities
+
+### 1. 🏗️ Project VPCs & Workload Orchestration
+Orbit Cloud isolates workloads into "Projects" (VPCs). Each project acts as its own secure environment where users can manage dedicated routing, deployments, and storage. The core engine acts as a powerful CI/CD orchestrator, managing containers, builds, and workload execution.
+
+### 2. 🗄️ Cloud Storage Management
+A fully-fledged file management system backing up your data.
+- **Files & Folders**: Organize, store, and share your digital assets with support for large file uploads.
+- **Sharing & Search**: Generate sharing links and perform full-text searches across user data.
+- **Storage Adapters**: Pluggable adapters to scale storage according to your hardware (S3, Local, etc.).
+
+### 3. 🌐 Dynamic Ingress & Routing
+Orbit Cloud provides a robust Provider Registry to easily swap ingress providers.
+- **Dynamic Proxy**: A highly advanced internal `http-proxy` intercepts requests. When you navigate to `<slug>.orbit.local`, the server seamlessly proxies traffic directly to the internal port of that running workload.
+- Supports external providers like **Tailscale**, **Cloudflare**, and **Local** network routing.
+
+### 4. 📊 Platform Monitoring & Security
+Built-in metrics track the heartbeat of your system. Monitor CPU, Memory, Disk Storage, and user activity from the UI. Features robust JWT-based authentication, user roles, API key management, and security audit logging.
+
+### 5. 🛡️ Integrated Backups
+Never lose your configuration or data. The platform supports automated and manual full system backups and database snapshots via the CLI and UI.
+
+---
+
+## 🧩 The Architecture
+
+Orbit Cloud operates through a highly modular architecture designed for high-throughput and low latency:
+
+- **The Control Plane (UI)**: Built with **Next.js 16**, **React 19**, and **Tailwind CSS v4**. It utilizes `shadcn/ui` for premium aesthetics and `Zustand` for state management. This is the visual dashboard where you command the platform.
+- **The Gateway (`core/gateway.js`)**: The heart of the platform powered by **Node.js** and **Fastify**. It builds the dynamic proxy, loads legacy fallback routes, and mounts API endpoints.
+- **Pluggable Microservices**: Capabilities are divided into isolated services (e.g., `compute`, `deployments`, `ingress`, `storage`) located in the `services/` directory. They are dynamically discovered at startup and communicate via a central event bus (`core/event-bus.js`).
+- **Zero-Dependency Database**: To align with true self-hosting, the platform relies on a lightweight, file-based **SQLite** database (`orbit.db`), eliminating the need to configure external database servers like PostgreSQL.
+
+---
+
+## 💻 Getting Started
+
+To run the full Orbit Cloud platform locally, you will need to start both the Core Engine and the Control Plane.
+
+### Prerequisites
+- **Node.js** (v20+)
+- **npm** or **yarn**
+
+### 1. Start the Core Engine (Backend)
+Navigate to the backend directory (`Cloudbackend-Orbit--main`):
 
 ```bash
+cd Cloudbackend-Orbit--main
+
+# Install dependencies
+npm install
+
+# Initialize the platform (Creates SQLite DB, Storage Dirs, and .env)
+node orbit.js init
+
+# Start the server (Gateway, Proxy, and API)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Start the Control Plane (Frontend)
+Open a new terminal and navigate to the frontend directory (`CloudOrbit-Frontend`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd CloudOrbit-Frontend
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Install dependencies
+npm install
 
-## Learn More
+# Start the UI dashboard
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open [http://localhost:3000](http://localhost:3000) to access the Orbit Cloud Dashboard.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 🛠️ The Orbit CLI (`orbit.js`)
 
-## Deploy on Vercel
+Orbit Cloud comes with a powerful CLI tool built directly into the core engine to help you manage the platform from the terminal.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# Initialize the platform
+node orbit.js init
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# Cloudadmin-Orbit
+# Create a new Project VPC
+node orbit.js project create "My Project"
+
+# List all projects
+node orbit.js project list
+
+# Check platform status and metrics
+node orbit.js status
+
+# Create a database backup
+node orbit.js backup create --type database
+```
+
+---
+
+## 🤝 Contributing & Development
+Orbit Cloud is designed with a **Pluggable Architecture**. Services are automatically discovered and registered on startup. 
+- **Adding new capabilities**: Create a new modular service in the backend's `services/` folder and build its corresponding UI component in the frontend's `src/components/` directory.
+- Ensure you follow the established design system (Tailwind + shadcn/ui) for any visual additions to maintain the platform's premium aesthetic.

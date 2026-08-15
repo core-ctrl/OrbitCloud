@@ -11,10 +11,10 @@ import { Plus, Search, MoreHorizontal, Loader2 } from "lucide-react";
 export default function ProjectsPage() {
   const { data: response, isLoading } = useQuery({
     queryKey: ["projects"],
-    queryFn: () => fetchOrbit("/projects", { useLegacy: true }),
+    queryFn: () => fetchOrbit("/projects", { useLegacy: false }),
   });
 
-  const projects = response?.data || [];
+  const projects = response?.projects || response?.data || [];
 
   return (
     <div className="space-y-6">
