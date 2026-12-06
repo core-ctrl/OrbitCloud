@@ -1,42 +1,96 @@
 "use client";
 
 import { useUIStore } from "@/modules/core/store/ui";
-import { Search, Bell, Menu } from "lucide-react";
+import { Menu, LogOut, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useAuthStore } from "@/stores/authStore";
+import { orbitApi } from "@/lib/orbit-api";
+import { useRouter, usePathname } from "next/navigation";
 
 export function Header() {
   const toggleSidebar = useUIStore((state) => state.toggleSidebar);
-  const toggleCommandPalette = useUIStore((state) => state.toggleCommandPalette);
+  const { user, clearSession } = useAuthStore();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const handleLogout = async () => {
+    try {
+      await orbitApi.auth.logout();
+    } catch {
+      // ignore
+    } finally {
+      clearSession();
+      router.replace("/login");
+    }
+  };
+
+  const currentSection =
+    pathname === "/"
+      ? "Overview"
+      : pathname
+          .split("/")
+          .filter(Boolean)[0]
+          ?.replace(/-/g, " ")
+          .replace(/\b\w/g, (l) => l.toUpperCase()) || "Dashboard";
 
   return (
     <header className="h-14 glass border-b border-border flex items-center justify-between px-4 sticky top-0 z-10 backdrop-blur-md bg-background/50">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" className="md:hidden" onClick={toggleSidebar}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="md:hidden"
+          onClick={toggleSidebar}
+          aria-label="Toggle navigation menu"
+        >
           <Menu className="w-5 h-5" />
         </Button>
         <div className="hidden md:flex text-sm text-muted-foreground items-center gap-2">
           <span>orbit</span>
           <span className="text-border">/</span>
-          <span className="text-foreground font-medium">Default Project</span>
+          <span className="text-foreground font-medium">{currentSection}</span>
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <Button 
-          variant="outline" 
-          className="hidden md:flex w-64 justify-start text-muted-foreground border-border/50 bg-background/30 hover:bg-background/80 hover:text-foreground relative"
-          onClick={toggleCommandPalette}
-        >
-          <Search className="w-4 h-4 mr-2" />
-          <span>Search resources...</span>
-          <kbd className="pointer-events-none absolute right-1.5 top-1.5 hidden h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
-            <span className="text-xs">⌘</span>K
-          </kbd>
-        </Button>
-        <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
-          <Bell className="w-5 h-5" />
-          <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full" />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="User account menu"
+            className="flex items-center justify-center w-9 h-9 relative text-muted-foreground hover:text-foreground rounded-full hover:bg-accent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <UserIcon className="w-5 h-5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="w-56 bg-popover border-border/50 shadow-xl"
+          >
+            <div className="flex items-center justify-start gap-2 p-2">
+              <div className="flex flex-col space-y-1 leading-none">
+                <p className="font-medium text-sm text-foreground">
+                  {user?.username || "Not signed in"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {user ? "Local Mode Session" : "Unauthenticated"}
+                </p>
+              </div>
+            </div>
+            <DropdownMenuSeparator className="bg-border/50" />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
+              onClick={handleLogout}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>Log out</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

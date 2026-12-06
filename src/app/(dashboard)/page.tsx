@@ -1,100 +1,198 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { fetchOrbit } from "@/modules/core/api/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Activity, Server, Users, Database, Clock } from "lucide-react";
+import { getErrorMessage, orbitApi } from "@/lib/orbit-api";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertCircle,
+  ArrowRight,
+  Cloud,
+  Globe,
+  Loader2,
+  Network,
+  Server,
+} from "lucide-react";
 
 export default function OverviewPage() {
-  const { data: stats, isLoading } = useQuery({
-    queryKey: ["admin-stats"],
-    queryFn: () => fetchOrbit("/admin/stats", { useLegacy: true }),
+  const workloadsQuery = useQuery({
+    queryKey: ["workloads"],
+    queryFn: ({ signal }) => orbitApi.workloads.list(signal),
+    refetchInterval: 10000,
   });
+
+  const cfStatusQuery = useQuery({
+    queryKey: ["cloudflare-status"],
+    queryFn: ({ signal }) => orbitApi.cloudflare.status(signal),
+    refetchInterval: 10000,
+  });
+
+  const tunnelStatusQuery = useQuery({
+    queryKey: ["cloudflare-tunnel-status"],
+    queryFn: ({ signal }) => orbitApi.cloudflare.tunnelStatus(signal),
+    refetchInterval: 10000,
+  });
+
+  const workloads = workloadsQuery.data?.workloads ?? [];
+  const runningCount = workloads.filter((w) => w.status === "RUNNING").length;
+  const liveDomainsCount = workloads.reduce(
+    (sum, w) => sum + w.domains.filter((d) => d.state === "LIVE").length,
+    0
+  );
+
+  const cfConnected = Boolean(cfStatusQuery.data?.connected);
+  const tunnel = tunnelStatusQuery.data;
+  const tunnelConnected = Boolean(
+    tunnel?.connected ||
+      tunnel?.state === "CONNECTED" ||
+      tunnel?.status === "CONNECTED"
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Overview</h1>
-        <p className="text-muted-foreground">Monitor platform health and live metrics.</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            Orbit Node Overview
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Self-hosted mini-PaaS status from real backend probes.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/networking">
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <Network className="w-4 h-4" />
+              Cloudflare &amp; Tunnel
+            </Button>
+          </Link>
+          <Link href="/compute">
+            <Button size="sm" className="gap-1.5">
+              <Server className="w-4 h-4" />
+              Deploy App
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard 
-          title="Active Projects" 
-          value={isLoading ? "-" : stats?.data?.projects || 0} 
-          icon={<Server className="w-4 h-4 text-primary" />} 
-          trend="+2 from last week" 
-        />
-        <MetricCard 
-          title="Total Users" 
-          value={isLoading ? "-" : stats?.data?.users || 0} 
-          icon={<Users className="w-4 h-4 text-blue-500" />} 
-          trend="+5 new today" 
-        />
-        <MetricCard 
-          title="Storage Used" 
-          value={isLoading ? "-" : `${(stats?.data?.totalSize || 0) / (1024 * 1024)} MB`} 
-          icon={<Database className="w-4 h-4 text-purple-500" />} 
-          trend="Capacity at 14%" 
-        />
-        <MetricCard 
-          title="Platform Uptime" 
-          value="99.99%" 
-          icon={<Activity className="w-4 h-4 text-green-500" />} 
-          trend="All systems operational" 
-        />
-      </div>
+      {(workloadsQuery.isError ||
+        cfStatusQuery.isError ||
+        tunnelStatusQuery.isError) && (
+        <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>
+            {getErrorMessage(
+              workloadsQuery.error ||
+                cfStatusQuery.error ||
+                tunnelStatusQuery.error
+            )}
+          </span>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="glass-card lg:col-span-2">
-          <CardHeader>
-            <CardTitle>System Resource Usage</CardTitle>
-            <CardDescription>CPU, Memory, and Network I/O over time</CardDescription>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="glass border-border/60">
+          <CardHeader className="pb-2">
+            <CardDescription className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-primary" />
+              Cloudflare Connection
+            </CardDescription>
+            <CardTitle className="text-xl">
+              {cfStatusQuery.isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : cfStatusQuery.isError ? (
+                "Error"
+              ) : cfConnected ? (
+                "Connected"
+              ) : (
+                "Not connected"
+              )}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="h-64 flex items-center justify-center border-t border-border/50 bg-muted/10">
-            {/* Placeholder for Recharts / Chart.js */}
-            <div className="text-muted-foreground text-sm flex items-center gap-2">
-              <Activity className="w-4 h-4" /> Live Chart Data (Coming Soon)
+          <CardContent className="text-xs text-muted-foreground space-y-2">
+            <div className="font-mono">
+              Zone:{" "}
+              {cfStatusQuery.data?.zoneName ||
+                cfStatusQuery.data?.zoneId ||
+                "Not selected"}
             </div>
+            <Link
+              href="/networking"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Configure Cloudflare <ArrowRight className="w-3 h-3" />
+            </Link>
           </CardContent>
         </Card>
 
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest audit logs from all projects</CardDescription>
+        <Card className="glass border-border/60">
+          <CardHeader className="pb-2">
+            <CardDescription className="flex items-center gap-2">
+              <Network className="w-4 h-4 text-primary" />
+              cloudflared Tunnel
+            </CardDescription>
+            <CardTitle className="text-xl">
+              {tunnelStatusQuery.isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : tunnelStatusQuery.isError ? (
+                "Error"
+              ) : (
+                <Badge
+                  variant="outline"
+                  className={
+                    tunnelConnected
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  }
+                >
+                  {tunnel?.state ||
+                    tunnel?.status ||
+                    (tunnelConnected ? "CONNECTED" : "DISCONNECTED")}
+                </Badge>
+              )}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-start gap-3">
-                <div className="w-2 h-2 rounded-full bg-primary mt-1.5" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">User created a new workload</span>
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> 2 minutes ago
-                  </span>
-                </div>
-              </div>
-            ))}
+          <CardContent className="text-xs text-muted-foreground space-y-2">
+            <div className="font-mono">
+              Connections:{" "}
+              {tunnel?.connectionCount ?? tunnel?.connections ?? 0}
+            </div>
+            <Link
+              href="/networking"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Inspect tunnel logs <ArrowRight className="w-3 h-3" />
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card className="glass border-border/60">
+          <CardHeader className="pb-2">
+            <CardDescription className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-primary" />
+              Workloads &amp; Live Domains
+            </CardDescription>
+            <CardTitle className="text-xl">
+              {workloadsQuery.isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                `${runningCount} / ${workloads.length} running`
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground space-y-2">
+            <div className="font-mono">Live domains: {liveDomainsCount}</div>
+            <Link
+              href="/compute"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Open workloads <ArrowRight className="w-3 h-3" />
+            </Link>
           </CardContent>
         </Card>
       </div>
     </div>
-  );
-}
-
-function MetricCard({ title, value, icon, trend }: { title: string, value: string | number, icon: React.ReactNode, trend: string }) {
-  return (
-    <Card className="glass-card overflow-hidden relative group">
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-      <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        {icon}
-      </CardHeader>
-      <CardContent>
-        <div className="text-3xl font-bold text-foreground">{value}</div>
-        <p className="text-xs text-muted-foreground mt-1">{trend}</p>
-      </CardContent>
-    </Card>
   );
 }
